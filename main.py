@@ -17,6 +17,15 @@ class WordChar:
         return char.isalnum() or char == '_'
 
 @dataclass
+class Braces:
+    char_set: set
+    include: bool
+    def __eq__(self, char):
+        if self.include and char in self.char_set: return True
+        if not self.include and char not in self.char_set: return True
+        return False
+
+@dataclass
 class Char:
     char: str
     def __eq__(self, char):
@@ -33,6 +42,21 @@ def parse_atom(pattern, i):
             return Char(pattern[i + 1]), i + 2
         else:
             raise MatchError
+    if pattern[i] == '[':
+        i += 1
+        include = True
+        if i < n and pattern[i] == '^':
+            include = False
+            i += 1
+        char_set = set()
+        while i < n and pattern[i] != ']':
+            if i + 2 < n and pattern[i + 1] == '-' and pattern[i + 2] != ']':
+                char_set.update(chr(c) for c in range(ord(pattern[i]), ord(pattern[i + 2]) + 1))
+                i += 3
+            else:
+                char_set.add(pattern[i])
+                i += 1
+        return Braces(char_set, include), i + 1
     return Char(pattern[i]), i + 1
 
 def parse(p):
