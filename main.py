@@ -81,6 +81,8 @@ def parse_atom(pattern, i):
 def parse_quantifier(p, i):
     if i < len(p):
         if p[i] == '+': return 1, None, i + 1
+        if p[i] == '*': return 0, None, i + 1
+        if p[i] == '?': return 0, 1, i + 1
     return 1, 1, i
 
 def parse(p):
