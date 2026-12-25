@@ -40,6 +40,12 @@ class Char:
 class Anchor:
     char: str
 
+@dataclass
+class Item:
+    atom: object
+    lo: int
+    hi: int | None
+
 def parse_atom(pattern, i):
     n = len(pattern)
     if pattern[i] == '\\' and i + 1 < n:
@@ -72,12 +78,18 @@ def parse_atom(pattern, i):
         return Anchor(pattern[i]), i + 1
     return Char(pattern[i]), i + 1
 
+def parse_quantifier(p, i):
+    if i < len(p):
+        if p[i] == '+': return 1, None, i + 1
+    return 1, 1, i
+
 def parse(p):
     items = []
     i = 0
     while i < len(p):
         atom, i = parse_atom(p, i)
-        items.append(atom)
+        lo, hi, i = parse_quantifier(p, i)
+        items.append(Item(atom, lo, hi))
     return items
 
 def atom_ends(atom, s, pos):
@@ -89,12 +101,26 @@ def atom_ends(atom, s, pos):
 
 def seq_ends(items, s, states):
     for item in items:
-        states = {r for st in states for r in atom_ends(item, s, st)}
+        states = {r for st in states for r in repeat_ends(item, s, st)}
         if not states:
             break
     return states
 
 
+def repeat_ends(item, s, state):
+    frontier = {state}
+    for _ in range(item.lo):
+        frontier = {r for q in frontier for r in atom_ends(item.atom, s, q)}
+        if not frontier:
+            return set()
+    result = set(frontier)
+    extra = None if item.hi is None else item.hi - item.lo
+    count = 0
+    while frontier and (extra is None or count < extra):
+        frontier = {r for q in frontier for r in atom_ends(item.atom, s, q)} - result
+        result |= frontier
+        count += 1
+    return result
 
 def match_pattern(s, pattern):
     items = parse(pattern)
