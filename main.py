@@ -83,6 +83,13 @@ def parse_quantifier(p, i):
         if p[i] == '+': return 1, None, i + 1
         if p[i] == '*': return 0, None, i + 1
         if p[i] == '?': return 0, 1, i + 1
+        if p[i] == '{':
+            j = p.index('}', i)
+            body = p[i + 1:j]
+            if ',' in body:
+                a, b = body.split(',')
+                return int(a or 0), (int(b) if b else None), j + 1
+            return int(body), int(body), j + 1
     return 1, 1, i
 
 def parse(p):
