@@ -41,6 +41,10 @@ class Anchor:
     char: str
 
 @dataclass
+class Group:
+    alternatives: list
+
+@dataclass
 class Item:
     atom: object
     lo: int
@@ -92,18 +96,31 @@ def parse_quantifier(p, i):
             return int(body), int(body), j + 1
     return 1, 1, i
 
-def parse(p):
-    items = []
-    i = 0
+def parse(p, i=0):
+    alternatives = [[]]
     while i < len(p):
-        atom, i = parse_atom(p, i)
+        c = p[i]
+        if c == ')':
+            return alternatives, i + 1
+        if c == '|':
+            alternatives.append([])
+            i += 1
+            continue
+        if c == '(':
+            alts, i = parse(p, i + 1)
+            atom = Group(alts)
+        else:
+            atom, i = parse_atom(p, i)
         lo, hi, i = parse_quantifier(p, i)
-        items.append(Item(atom, lo, hi))
-    return items
+        alternatives[-1].append(Item(atom, lo, hi))
+    return alternatives, i
 
 def atom_ends(atom, s, pos):
     if isinstance(atom, Anchor):
         return {pos} if pos == (0 if atom.char == '^' else len(s)) else set()
+
+    if isinstance(atom, Group):
+        return {end for alt in atom.alternatives for end in seq_ends(alt, s, {pos})}
 
     return {pos + 1} if pos < len(s) and atom == s[pos] else set()
 
@@ -132,12 +149,14 @@ def repeat_ends(item, s, state):
     return result
 
 def match_pattern(s, pattern):
-    items = parse(pattern)
+    alternatives = parse(pattern)[0]
     m = len(s)
 
     intervals = []
     for st in range(m + 1):
-        ends = seq_ends(items, s, {st})
+        ends = set()
+        for alt in alternatives:
+            ends |= seq_ends(alt, s, {st})
         for e in sorted(ends):
             intervals.append((st, e - 1))
     return intervals
