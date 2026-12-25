@@ -197,7 +197,7 @@ def match_pattern(s, pattern):
             intervals.append((st, e - 1))
     return intervals
 
-def get_files(paths):
+def get_files(paths, r):
     if not paths:
         return [("default", sys.stdin.read())]
     arr = []
@@ -205,17 +205,24 @@ def get_files(paths):
         if os.path.isfile(path):
             with open(path, errors='replace') as f:
                 arr.append((path, f.read()))
+        elif os.path.isdir(path) and r:
+            for root, _, files in os.walk(path):
+                for file in files:
+                    filepath = os.path.join(root, file)
+                    with open(filepath, errors='replace') as f:
+                        arr.append((filepath, f.read()))
     return arr
 
 def main():
 
     parser = argparse.ArgumentParser()
     parser.add_argument('-E', dest='pattern')
+    parser.add_argument('-r', action='store_true')
     parser.add_argument('paths', nargs="*")
 
     args = parser.parse_args()
-    input_files = get_files(args.paths)
-    prefix = len(args.paths) > 1
+    input_files = get_files(args.paths, args.r)
+    prefix = len(args.paths) > 1 or (args.r and any(os.path.isdir(path) for path in args.paths))
     p = args.pattern
     exit_code = 1
     j = 0
