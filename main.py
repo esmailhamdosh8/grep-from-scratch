@@ -43,6 +43,11 @@ class Anchor:
 @dataclass
 class Group:
     alternatives: list
+    index: int
+
+@dataclass
+class Backref:
+    n: int
 
 @dataclass
 class Item:
@@ -96,7 +101,9 @@ def parse_quantifier(p, i):
             return int(body), int(body), j + 1
     return 1, 1, i
 
-def parse(p, i=0):
+def parse(p, i=0, counter=None):
+    if counter is None:
+        counter = [0]
     alternatives = [[]]
     while i < len(p):
         c = p[i]
@@ -107,22 +114,47 @@ def parse(p, i=0):
             i += 1
             continue
         if c == '(':
-            alts, i = parse(p, i + 1)
-            atom = Group(alts)
+            counter[0] += 1
+            index = counter[0]
+            alts, i = parse(p, i + 1, counter)
+            atom = Group(alts, index)
+        elif c == '\\' and i + 1 < len(p) and p[i + 1].isdigit():
+            j = i + 1
+            while j < len(p) and p[j].isdigit():
+                j += 1
+            atom = Backref(int(p[i + 1:j]))
+            i = j
         else:
             atom, i = parse_atom(p, i)
         lo, hi, i = parse_quantifier(p, i)
         alternatives[-1].append(Item(atom, lo, hi))
     return alternatives, i
 
-def atom_ends(atom, s, pos):
+def atom_ends(atom, s, state):
+    pos, caps = state
+
     if isinstance(atom, Anchor):
-        return {pos} if pos == (0 if atom.char == '^' else len(s)) else set()
+        return {state} if pos == (0 if atom.char == '^' else len(s)) else set()
 
     if isinstance(atom, Group):
-        return {end for alt in atom.alternatives for end in seq_ends(alt, s, {pos})}
+        out = set()
+        for alt in atom.alternatives:
+            for end, c in seq_ends(alt, s, {state}):
+                c = list(c)
+                c[atom.index - 1] = (pos, end)
+                out.add((end, tuple(c)))
+        return out
 
-    return {pos + 1} if pos < len(s) and atom == s[pos] else set()
+    if isinstance(atom, Backref):
+        cap = caps[atom.n - 1]
+        if cap is None:
+            return set()
+        text = s[cap[0]:cap[1]]
+        if s.startswith(text, pos):
+            return {(pos + len(text), caps)}
+        return set()
+
+    return {(pos + 1, caps)} if pos < len(s) and atom == s[pos] else set()
 
 
 def seq_ends(items, s, states):
@@ -149,14 +181,17 @@ def repeat_ends(item, s, state):
     return result
 
 def match_pattern(s, pattern):
-    alternatives = parse(pattern)[0]
+    counter = [0]
+    alternatives = parse(pattern, 0, counter)[0]
+    ngroups = counter[0]
     m = len(s)
 
     intervals = []
     for st in range(m + 1):
+        start_state = (st, (None,) * ngroups)
         ends = set()
         for alt in alternatives:
-            ends |= seq_ends(alt, s, {st})
+            ends |= {e for e, _ in seq_ends(alt, s, {start_state})}
         for e in sorted(ends):
             intervals.append((st, e - 1))
     return intervals
