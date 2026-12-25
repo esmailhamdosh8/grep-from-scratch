@@ -217,6 +217,8 @@ def main():
 
     parser = argparse.ArgumentParser()
     parser.add_argument('-E', dest='pattern')
+    parser.add_argument('-o', action='store_true')
+    parser.add_argument('-P', action='store_true')
     parser.add_argument('-r', action='store_true')
     parser.add_argument('paths', nargs="*")
 
@@ -240,8 +242,22 @@ def main():
     for i in range(j):
         arr, filepath, line = dct[i]
         prefix_line = filepath + ":" if prefix else ""
-        if arr:
-            print(prefix_line + line)
+        if args.o:
+            best = {}
+            for start, end in arr:
+                if start not in best or end > best[start]:
+                    best[start] = end
+
+            next_free = 0
+            for start in sorted(best):
+                end = best[start]
+                if start < next_free or end < start:
+                    continue
+                print(prefix_line + line[start:end + 1])
+                next_free = end + 1
+        else:
+            if arr:
+                print(prefix_line + line)
     
     exit(exit_code)
 
