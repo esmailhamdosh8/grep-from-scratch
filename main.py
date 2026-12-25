@@ -3,6 +3,19 @@ import argparse
 from dataclasses import dataclass
 from collections import defaultdict
 
+class MatchError(Exception):
+    pass
+
+@dataclass
+class Digit:
+    def __eq__(self, char):
+        return char.isdigit()
+
+@dataclass
+class WordChar:
+    def __eq__(self, char):
+        return char.isalnum() or char == '_'
+
 @dataclass
 class Char:
     char: str
@@ -10,6 +23,16 @@ class Char:
         return self.char == char
 
 def parse_atom(pattern, i):
+    n = len(pattern)
+    if pattern[i] == '\\' and i + 1 < n:
+        if pattern[i + 1] == 'd':
+            return Digit(), i + 2
+        elif pattern[i + 1] == 'w':
+            return WordChar(), i + 2
+        elif not pattern[i + 1].isalnum():
+            return Char(pattern[i + 1]), i + 2
+        else:
+            raise MatchError
     return Char(pattern[i]), i + 1
 
 def parse(p):
