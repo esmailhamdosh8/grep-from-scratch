@@ -1,5 +1,6 @@
 import sys
 import argparse
+import os
 from dataclasses import dataclass
 from collections import defaultdict
 
@@ -196,19 +197,45 @@ def match_pattern(s, pattern):
             intervals.append((st, e - 1))
     return intervals
 
+def get_files(paths):
+    if not paths:
+        return [("default", sys.stdin.read())]
+    arr = []
+    for path in paths:
+        if os.path.isfile(path):
+            with open(path, errors='replace') as f:
+                arr.append((path, f.read()))
+    return arr
+
 def main():
 
     parser = argparse.ArgumentParser()
     parser.add_argument('-E', dest='pattern')
+    parser.add_argument('paths', nargs="*")
 
     args = parser.parse_args()
-    data = sys.stdin.read()
+    input_files = get_files(args.paths)
+    prefix = len(args.paths) > 1
+    p = args.pattern
     exit_code = 1
-    for line in data.removesuffix('\n').split('\n') if data else []:
-        if match_pattern(line, args.pattern):
-            exit_code = 0
-            print(line)
-
+    j = 0
+    dct = {}
+    for filepath, data in input_files:
+        for line in data.removesuffix('\n').split('\n') if data else []:
+            if j not in dct:
+                dct[j] = [[], filepath, line]
+            matched_intervals = match_pattern(line, p)
+            for start, end in matched_intervals:
+                dct[j][0].append((start, end))
+            if matched_intervals:
+                exit_code = 0
+            j += 1
+    for i in range(j):
+        arr, filepath, line = dct[i]
+        prefix_line = filepath + ":" if prefix else ""
+        if arr:
+            print(prefix_line + line)
+    
     exit(exit_code)
 
 
