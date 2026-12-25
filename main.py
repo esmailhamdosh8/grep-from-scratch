@@ -220,6 +220,7 @@ def main():
     parser.add_argument('-o', action='store_true')
     parser.add_argument('-P', action='store_true')
     parser.add_argument('-r', action='store_true')
+    parser.add_argument('--color', choices=['auto', 'always', 'never'], default='auto')
     parser.add_argument('paths', nargs="*")
 
     args = parser.parse_args()
@@ -255,6 +256,23 @@ def main():
                     continue
                 print(prefix_line + line[start:end + 1])
                 next_free = end + 1
+        elif args.color == 'always' or (args.color == 'auto' and os.isatty(sys.stdout.fileno())):
+            best = {}
+            for start, end in arr:
+                if start not in best or end > best[start]:
+                    best[start] = end
+
+            str_to_print = ""
+            next_free = 0
+            for start in sorted(best):
+                end = best[start]
+                if start < next_free or end < start:
+                    continue
+                str_to_print += line[next_free:start] + "\033[01;31m" + line[start:end + 1] + "\033[m"
+                next_free = end + 1
+            str_to_print += line[next_free:]
+            if arr:
+                print(prefix_line + str_to_print)
         else:
             if arr:
                 print(prefix_line + line)
