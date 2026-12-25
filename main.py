@@ -36,6 +36,10 @@ class Char:
     def __eq__(self, char):
         return self.char == char
 
+@dataclass
+class Anchor:
+    char: str
+
 def parse_atom(pattern, i):
     n = len(pattern)
     if pattern[i] == '\\' and i + 1 < n:
@@ -64,6 +68,8 @@ def parse_atom(pattern, i):
         return Braces(char_set, include), i + 1
     if pattern[i] == '.':
         return Dot(), i + 1
+    if pattern[i] in '^$':
+        return Anchor(pattern[i]), i + 1
     return Char(pattern[i]), i + 1
 
 def parse(p):
@@ -75,6 +81,9 @@ def parse(p):
     return items
 
 def atom_ends(atom, s, pos):
+    if isinstance(atom, Anchor):
+        return {pos} if pos == (0 if atom.char == '^' else len(s)) else set()
+
     return {pos + 1} if pos < len(s) and atom == s[pos] else set()
 
 
