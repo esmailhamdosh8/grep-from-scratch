@@ -17,6 +17,11 @@ class WordChar:
         return char.isalnum() or char == '_'
 
 @dataclass
+class Dot:
+    def __eq__(self, char):
+        return char != '\n'
+
+@dataclass
 class Braces:
     char_set: set
     include: bool
@@ -57,6 +62,8 @@ def parse_atom(pattern, i):
                 char_set.add(pattern[i])
                 i += 1
         return Braces(char_set, include), i + 1
+    if pattern[i] == '.':
+        return Dot(), i + 1
     return Char(pattern[i]), i + 1
 
 def parse(p):
